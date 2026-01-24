@@ -75,7 +75,7 @@ function App() {
 
     useEffect(() => {
         const timer = setTimeout(() => {
-            const targetsToFetch = residents.filter(r => r.geoJson || r.addressInput);
+            const targetsToFetch = residents.filter(r => !r.isPlaceholder);
             if (targetsToFetch.length > 0) {
                 setLoading(true);
                 const promises = targetsToFetch.map(r => updateResidentIsochrone(r.id, r.location, maxMinutes, mode));

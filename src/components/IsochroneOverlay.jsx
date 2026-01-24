@@ -36,11 +36,11 @@ const IsochroneOverlay = ({ residents, onIntersectionUpdate, onResidentDrag }) =
     const getTierStyle = (feature, residentColor) => {
         return {
             fillColor: residentColor || 'var(--zone-1)',
-            weight: 1.5,
-            opacity: 0.6,
+            weight: 3,
+            opacity: 0.8,
             color: residentColor || 'var(--zone-1)',
-            fillOpacity: 0.08,
-            className: 'isochrone-polygon-base'
+            fillOpacity: 0.15,
+            className: 'isochrone-polygon'
         };
     };
 
