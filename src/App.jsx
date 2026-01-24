@@ -68,9 +68,16 @@ function App() {
         }
     }, [residents]);
 
+    const [error, setError] = useState(null);
+
     const updateResidentIsochrone = useCallback(async (id, location, mins, m) => {
         const data = await fetchIsochrones(location.lat, location.lng, mins, m);
-        if (data) setResidents(prev => prev.map(r => r.id === id ? { ...r, geoJson: data } : r));
+        if (data) {
+            setResidents(prev => prev.map(r => r.id === id ? { ...r, geoJson: data } : r));
+            setError(null);
+        } else {
+            setError("Failed to load commute zones. Check your OpenRouteService API Key.");
+        }
     }, []);
 
     useEffect(() => {
@@ -128,7 +135,7 @@ function App() {
                         const busTime = Math.round(busLeg / PROXY_SPEEDS.transit / 60);
                         const totalTime = walkTimeTotal + busTime + TRANSIT_WAIT_TIME;
 
-                        return { id: r.id, color: r.color, label: `🚍 Bus: ${busTime} min + 🚶 Walk: ${walkTimeTotal + TRANSIT_WAIT_TIME} min` };
+                        return { id: r.id, color: r.color, label: `🚍: ${busTime} min + 🚶: ${walkTimeTotal + TRANSIT_WAIT_TIME} min` };
                     }
                 }
 
@@ -137,9 +144,8 @@ function App() {
                 const distance = getDist(mousePos, goalPos) * circuity;
                 const speed = PROXY_SPEEDS[mode] || PROXY_SPEEDS.walking;
                 const time = Math.round(distance / speed / 60);
-                const icons = { walking: '🚶', cycling: '🚲' };
-                const labels = { walking: 'Walk', cycling: 'Cycle' };
-                return { id: r.id, color: r.color, label: `${icons[mode] || ''} ${labels[mode] || 'Time'}: ${time} min` };
+                const icons = { walking: '🚶', cycling: '🚲', transit: '🚍' };
+                return { id: r.id, color: r.color, label: `${icons[mode] || ''}: ${time} min` };
             });
     };
 
@@ -177,6 +183,7 @@ function App() {
                 <IsochroneOverlay residents={residents.filter(r => !r.isPlaceholder || r.geoJson)} maxMinutes={maxMinutes} onIntersectionUpdate={setIntersectionPolygon} onResidentDrag={handleResidentDrag} />
                 <ApartmentLayer apartments={customListings} intersectionPolygon={intersectionPolygon} />
                 {loading && <div className="loading-indicator">ZENITH is optimizing...</div>}
+                {error && <div className="error-indicator">{error}</div>}
                 {hoverData && (
                     <div className="dynamic-hover-tooltip" style={{ left: hoverData.x + 20, top: hoverData.y - 40 }}>
                         {hoverData.estimates.map(est => (

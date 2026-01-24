@@ -30,6 +30,7 @@ jobs:
         run: npm run build
         env:
           VITE_ORS_API_KEY: ${{ secrets.VITE_ORS_API_KEY }}
+          VITE_TRANZY_API_KEY: ${{ secrets.TRANZY_DEV_API_KEY }}
 
       - name: Setup Pages
         uses: actions/configure-pages@v4

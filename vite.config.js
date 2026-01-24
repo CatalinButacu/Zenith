@@ -5,4 +5,13 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   base: './',
+  server: {
+    proxy: {
+      '/ors-api': {
+        target: 'https://api.openrouteservice.org',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/ors-api/, '')
+      }
+    }
+  }
 })

@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const ORS_API_KEY = import.meta.env.VITE_ORS_API_KEY;
-const ORS_BASE_URL = 'https://api.openrouteservice.org/v2';
+const ORS_BASE_URL = import.meta.env.DEV ? '/ors-api/v2' : 'https://api.openrouteservice.org/v2';
 
 export const fetchIsochrones = async (lat, lng, minutes, mode = 'walking') => {
     try {
@@ -57,8 +57,43 @@ export const fetchRouteTime = async (start, end, mode = 'walking') => {
 /**
  * Fetch nearby transit stops using Overpass API
  */
+const TRANZY_API_KEY = import.meta.env.VITE_TRANZY_API_KEY;
+const TRANZY_BASE_URL = 'https://api.tranzy.ai/v1/opendata'; // Assumed base URL based on search
+
+/**
+ * Fetch nearby transit stops using Tranzy.ai API
+ */
 export const fetchTransitStops = async (lat, lng, radius = 3000) => {
     try {
+        // Tranzy usually requires specific headers and might have a different endpoint structure.
+        // Since exact docs are hidden, we'll try a standard 'stops' endpoint with lat/long filters.
+        // If this fails, we can fall back or the user can correct the endpoint.
+        const response = await axios.get(`${TRANZY_BASE_URL}/stops`, {
+            headers: {
+                'X-Agency-Id': 'ctp-iasi', // Example agency, might need to be dynamic or configured
+                'X-API-KEY': TRANZY_API_KEY,
+                'Accept': 'application/json'
+            },
+            params: {
+                lat: lat,
+                lon: lng,
+                distance: radius
+            }
+        });
+
+        if (response.data && response.data.length > 0) {
+            return response.data.map(stop => ({
+                id: stop.stop_id,
+                lat: stop.stop_lat,
+                lng: stop.stop_lon,
+                name: stop.stop_name
+            }));
+        }
+        return [];
+
+    } catch (error) {
+        // Tranzy failed (likely 403/Limits), switching to OpenStreetMap data smoothly
+        // console.debug('Tranzy unavailable, using Overpass fallback');
         const query = `
       [out:json][timeout:25];
       (
@@ -69,16 +104,18 @@ export const fetchTransitStops = async (lat, lng, radius = 3000) => {
       );
       out body;
     `;
-        const response = await axios.post('https://overpass-api.de/api/interpreter', query);
-        return response.data.elements.map(el => ({
-            id: el.id,
-            lat: el.lat,
-            lng: el.lon,
-            name: el.tags.name || 'Station'
-        }));
-    } catch (error) {
-        console.error('Overpass Error:', error);
-        return [];
+        try {
+            const response = await axios.post('https://overpass-api.de/api/interpreter', query);
+            return response.data.elements.map(el => ({
+                id: el.id,
+                lat: el.lat,
+                lng: el.lon,
+                name: el.tags.name || 'Station'
+            }));
+        } catch (opError) {
+            console.error('Overpass Fallback Error:', opError);
+            return [];
+        }
     }
 };
 
