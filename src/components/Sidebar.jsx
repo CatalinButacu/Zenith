@@ -1,0 +1,178 @@
+import React, { useState } from 'react';
+import { Search, Compass, Bus, Footprints, Plus, Trash2, MapPin, Bike, ChevronRight, TrainFront } from 'lucide-react';
+
+const Sidebar = ({
+    residents,
+    removeResident,
+    setResidentAddressInput,
+    handleResidentAddressSearch,
+    maxMinutes,
+    setMaxMinutes,
+    mode,
+    setMode,
+    customListings,
+    removeListing,
+    addListing,
+    locateUser
+}) => {
+    const [listingInput, setListingInput] = useState('');
+
+    const handleAddListing = () => {
+        if (listingInput.trim()) {
+            addListing(listingInput);
+            setListingInput('');
+        }
+    };
+
+    return (
+        <aside className="sidebar">
+            <header className="sidebar-header">
+                <div className="logo" onClick={() => window.location.reload()} style={{ cursor: 'pointer' }}>
+                    <Compass className="text-emerald-400" size={32} />
+                    <span>ZENITH</span>
+                </div>
+            </header>
+
+            <div className="sidebar-content">
+                {/* COMMUTE GOALS */}
+                <div className="sidebar-section">
+                    <div className="section-header">
+                        <div className="section-title">
+                            <label>Commute Goals</label>
+                        </div>
+                    </div>
+
+                    <div className="resident-list">
+                        {residents.map((r) => (
+                            <div key={r.id} className={`resident-card ${r.isPlaceholder ? 'placeholder-slot' : ''}`}>
+                                <div className="resident-avatar" style={{ backgroundColor: r.color }}></div>
+                                <div className="input-group">
+                                    <div className="input-with-tools">
+                                        <input
+                                            type="text"
+                                            value={r.addressInput}
+                                            onChange={(e) => setResidentAddressInput(r.id, e.target.value)}
+                                            placeholder={r.id === 1 ? "Ex: Workplace..." : "Add another goal..."}
+                                            onKeyPress={(e) => e.key === 'Enter' && handleResidentAddressSearch(r.id, r.addressInput)}
+                                        />
+                                        <div className="input-actions">
+                                            <MapPin
+                                                size={16}
+                                                className="action-icon locate-me"
+                                                onClick={() => locateUser(r.id)}
+                                                title="Locate Me"
+                                            />
+                                            <Search
+                                                size={16}
+                                                className="action-icon"
+                                                onClick={() => handleResidentAddressSearch(r.id, r.addressInput)}
+                                            />
+                                            {!r.isPlaceholder && residents.filter(res => !res.isPlaceholder).length > 1 && (
+                                                <Trash2
+                                                    size={16}
+                                                    className="action-icon delete"
+                                                    onClick={() => removeResident(r.id)}
+                                                />
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                {/* SETTINGS */}
+                <div className="sidebar-section">
+                    <div className="section-header">
+                        <div className="section-title">
+                            <label>Parameters</label>
+                        </div>
+                    </div>
+
+                    <div className="control-card">
+                        <div className="slider-header">
+                            <span>Time Limit</span>
+                            <span className="value-display">{maxMinutes} min</span>
+                        </div>
+                        <input
+                            type="range"
+                            min="5"
+                            max="60"
+                            step="5"
+                            value={maxMinutes}
+                            onChange={(e) => setMaxMinutes(parseInt(e.target.value))}
+                        />
+                    </div>
+
+                    <div className="transit-selector">
+                        <button
+                            className={`mode-option ${mode === 'walking' ? 'active' : ''}`}
+                            onClick={() => setMode('walking')}
+                        >
+                            <Footprints size={20} />
+                            <span>Walk</span>
+                        </button>
+                        <button
+                            className={`mode-option ${mode === 'cycling' ? 'active' : ''}`}
+                            onClick={() => setMode('cycling')}
+                        >
+                            <Bike size={20} />
+                            <span>Cycle</span>
+                        </button>
+                        <button
+                            className={`mode-option ${mode === 'transit' ? 'active' : ''}`}
+                            onClick={() => setMode('transit')}
+                        >
+                            <TrainFront size={20} />
+                            <span>Transit</span>
+                        </button>
+                    </div>
+                </div>
+
+                {/* AUDITED HOUSES */}
+                <div className="sidebar-section">
+                    <div className="section-header">
+                        <div className="section-title">
+                            <label>Audited Houses</label>
+                        </div>
+                    </div>
+                    <div className="input-with-tools listing-input">
+                        <input
+                            type="text"
+                            value={listingInput}
+                            onChange={(e) => setListingInput(e.target.value)}
+                            placeholder="Paste Gmaps Link / Address..."
+                            onKeyPress={(e) => e.key === 'Enter' && handleAddListing()}
+                        />
+                        <button
+                            onClick={handleAddListing}
+                            className="add-listing-btn"
+                        >
+                            <ChevronRight size={18} />
+                        </button>
+                    </div>
+
+                    {customListings.length > 0 && (
+                        <div className="shortlist-container">
+                            {customListings.map(listing => (
+                                <div key={listing.id} className="shortlist-item">
+                                    <div className="shortlist-info">
+                                        <span className="listing-name">{listing.name}</span>
+                                    </div>
+                                    <Trash2
+                                        size={14}
+                                        className="action-icon delete"
+                                        onClick={() => removeListing(listing.id)}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </div>
+        </aside>
+    );
+};
+
+export default Sidebar;

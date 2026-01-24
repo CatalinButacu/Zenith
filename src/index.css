@@ -1,0 +1,36 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@700&display=swap');
+
+:root {
+  --bg-dark: #020617;
+  --sidebar-bg: rgba(15, 23, 42, 0.45);
+  --accent: #10b981;
+  --accent-glow: rgba(16, 185, 129, 0.6);
+  --text-high: #ffffff;
+  --text-low: #94a3b8;
+  --glass-border: rgba(255, 255, 255, 0.15);
+
+  --zone-1: #00f2a1;
+  --zone-2: #ffb800;
+  --zone-3: #ff4d4d;
+
+  --transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: #02040a;
+  color: var(--text-high);
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+}
+
+#root {
+  height: 100%;
+}

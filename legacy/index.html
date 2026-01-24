@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RentOnTime | Visualizing Your Commute</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+    <div id="app">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <header class="sidebar-header">
+                <div class="logo">
+                    <i class="fa-solid fa-clock"></i>
+                    <span>RentOnTime</span>
+                </div>
+            </header>
+
+            <div class="sidebar-content">
+                <!-- Search Section -->
+                <section class="control-group">
+                    <div class="input-wrapper">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="address-search" placeholder="Enter destination or address...">
+                    </div>
+                </section>
+
+                <!-- Travel Time Section -->
+                <section class="control-group">
+                    <div class="label-row">
+                        <label>Travel time slider</label>
+                    </div>
+                    <input type="range" id="time-slider" min="5" max="60" value="30" step="5">
+                    <div class="slider-labels">
+                        <span>0 min</span>
+                        <span id="time-display">30 min</span>
+                        <span>60 min</span>
+                    </div>
+                </section>
+
+                <!-- Transit Mode Section -->
+                <section class="control-group">
+                    <label>Transit mode</label>
+                    <div class="transit-modes">
+                        <button class="mode-btn" data-mode="bus">
+                            <i class="fa-solid fa-bus"></i>
+                        </button>
+                        <button class="mode-btn active" data-mode="transit">
+                            <i class="fa-solid fa-train-subway"></i>
+                        </button>
+                        <button class="mode-btn" data-mode="walking">
+                            <i class="fa-solid fa-person-walking"></i>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Action Row -->
+                <div class="button-row">
+                    <button class="btn btn-secondary">
+                        <i class="fa-solid fa-sliders"></i>
+                        Filters
+                    </button>
+                    <button class="btn btn-primary">
+                        Save Route
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Map Area -->
+        <main class="map-container">
+            <div id="map-placeholder">
+                <div class="mock-isochrone-container">
+                    <div class="isochrone isochrone-3">
+                        <span class="isochrone-label">40-60 mins</span>
+                    </div>
+                    <div class="isochrone isochrone-2">
+                        <span class="isochrone-label">20-40 mins</span>
+                    </div>
+                    <div class="isochrone isochrone-1">
+                        <span class="isochrone-label">0-20 mins</span>
+                    </div>
+                    <div class="target-pin">
+                        <div class="pin-label">START</div>
+                        <div class="pin-main"></div>
+                    </div>
+                </div>
+
+                <!-- Guidance Tooltip (Optional, can be toggled) -->
+                <div class="guidance-overlay" id="guidance" style="display: none;">
+                    <div class="guidance-card">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <h3>Where do you work?</h3>
+                        <p>Drag the pin or search for your destination to see how far you can live!</p>
+                        <button class="btn btn-outline" id="close-guidance">Got it!</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+    <!-- Replace YOUR_API_KEY with your actual Google Maps API key -->
+    <script src="https://maps.googleapis.com/maps/api/js?key=YOUR_API_KEY&callback=initMap&libraries=places,geometry"
+        async defer></script>
+</body>
+
+</html>
