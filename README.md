@@ -1,16 +1,36 @@
-# React + Vite
+# ZENITH | Visualizing Your Commute
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+ZENITH is a premium real estate commute analysis tool that helps you find the perfect home by visualizing travel times to your most important goals (work, school, etc.) using realistic transit, walking, and cycling models.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## 🚀 Deployment
 
-## React Compiler
+This project is configured for one-click deployment to **GitHub Pages** using GitHub Actions.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+### Setup Steps
 
-## Expanding the ESLint configuration
+1. Push your code to the `main` branch of your GitHub repository (named `Zenith`).
+2. Go to your repository **Settings > Secrets and variables > Actions**.
+3. Create a **New repository secret**:
+   - **Name**: `VITE_ORS_API_KEY`
+   - **Value**: Your OpenRouteService API key.
+4. Go to **Settings > Pages**.
+   - Under **Build and deployment > Source**, select **GitHub Actions**.
+5. The site will automatically deploy! You can track progress in the **Actions** tab.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+---
+
+## 🛠 Features
+
+- **Realistic Transit Models**: Station-to-station logic incorporating walking and waiting cycles.
+- **Isochrone Visualization**: Beautiful, neon-accented maps showing travel time zones.
+- **Multi-Goal Search**: Set up to 3 independent commute goals and see how they intersect.
+- **Dynamic Estimates**: Hover over any point on the map to see precise time estimates for each goal.
+- **Locate Me**: Use your current location to quickly set a goal.
+
+---
+
+## 🎨 Professional Aesthetic
+
+ZENITH features a dark-mode focused design with vibrant emerald accents, glassmorphism UI elements, and fluid animations, ensuring a premium experience.
