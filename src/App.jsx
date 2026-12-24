@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Sidebar from './components/Sidebar';
 import Map from './components/Map';
 import IsochroneOverlay from './components/IsochroneOverlay';
 import ApartmentLayer from './components/ApartmentLayer';
-import { fetchIsochrones, searchAddress, fetchTransitStops } from './services/MapService';
+import { fetchIsochrones, findPlace, fetchTransitStops } from './services/MapService';
+import { activeGoals } from './domain/commute';
 import './App.css';
 
 const DEFAULT_LOCATION = { lat: 44.4268, lng: 26.1025 }; // Bucharest center
@@ -27,17 +28,22 @@ function App() {
     const [maxMinutes, setMaxMinutes] = useState(30);
     const [mode, setMode] = useState('walking');
     const [loading, setLoading] = useState(false);
-    const [intersectionPolygon, setIntersectionPolygon] = useState(null);
     const [hoverData, setHoverData] = useState(null);
 
-    // Fetch stations once for the area
+    const goals = useMemo(() => activeGoals(residents), [residents]);
+    // Changes only when a goal is added, removed or moved.
+    const goalsKey = JSON.stringify(goals.map(r => ({ id: r.id, ...r.location })));
+
+    // Load the stops around each goal, only when they are needed
     useEffect(() => {
-        const loadStations = async () => {
-            const data = await fetchTransitStops(DEFAULT_LOCATION.lat, DEFAULT_LOCATION.lng, 5000);
-            setStations(data);
-        };
-        loadStations();
-    }, []);
+        if (mode !== 'transit') return;
+        const request = new AbortController();
+        const timer = setTimeout(async () => {
+            const stops = await fetchTransitStops(JSON.parse(goalsKey), 5000, request.signal);
+            if (!request.signal.aborted) setStations(stops);
+        }, 1000);
+        return () => { clearTimeout(timer); request.abort(); };
+    }, [mode, goalsKey]);
 
     // Helper: Haversine distance
     const getDist = (p1, p2) => {
@@ -68,43 +74,49 @@ function App() {
         }
     }, [residents]);
 
-    const [error, setError] = useState(null);
+    const [zoneError, setZoneError] = useState(null);
+    const [searchError, setSearchError] = useState(null);
 
-    const updateResidentIsochrone = useCallback(async (id, location, mins, m) => {
-        const data = await fetchIsochrones(location.lat, location.lng, mins, m);
-        if (data) {
-            setResidents(prev => prev.map(r => r.id === id ? { ...r, geoJson: data } : r));
-            setError(null);
-        } else {
-            setError("Failed to load commute zones. Check your OpenRouteService API Key.");
-        }
-    }, []);
-
+    // Load the zones. A newer change cancels the older requests.
     useEffect(() => {
-        const timer = setTimeout(() => {
-            const targetsToFetch = residents.filter(r => !r.isPlaceholder);
-            if (targetsToFetch.length > 0) {
-                setLoading(true);
-                const promises = targetsToFetch.map(r => updateResidentIsochrone(r.id, r.location, maxMinutes, mode));
-                Promise.all(promises).finally(() => setLoading(false));
-            }
+        const request = new AbortController();
+        const timer = setTimeout(async () => {
+            const targets = JSON.parse(goalsKey);
+            setLoading(true);
+            const zones = await Promise.all(
+                targets.map(t => fetchIsochrones(t.lat, t.lng, maxMinutes, mode, request.signal))
+            );
+            if (request.signal.aborted) return;
+            const zoneById = Object.fromEntries(targets.map((t, i) => [t.id, zones[i]]));
+            // A failed zone becomes null, so an old zone is never shown as the new one.
+            setResidents(prev => prev.map(r => r.id in zoneById ? { ...r, geoJson: zoneById[r.id] } : r));
+            setZoneError(zones.includes(null)
+                ? "Failed to load commute zones. Check your OpenRouteService API Key."
+                : null);
+            setLoading(false);
         }, 1000);
-        return () => clearTimeout(timer);
-    }, [maxMinutes, mode, residents.map(r => `${r.location.lat},${r.location.lng}`).join('|')]);
+        return () => { clearTimeout(timer); request.abort(); };
+    }, [maxMinutes, mode, goalsKey]);
+
+    /** Finds a place, or shows why it was not found and returns null. */
+    const lookUp = async (input) => {
+        setLoading(true);
+        const { place, error } = await findPlace(input, residents[0].location);
+        setSearchError(error ?? null);
+        setLoading(false);
+        return place ?? null;
+    };
 
     const handleResidentDrag = (id, newPos) => {
         setResidents(prev => prev.map(r => r.id === id ? { ...r, location: newPos, isPlaceholder: false } : r));
     };
 
     const handleResidentAddressSearch = async (id, query) => {
-        if (!query) return;
-        setLoading(true);
-        const results = await searchAddress(query, residents[0].location.lat, residents[0].location.lng);
-        if (results && results.length > 0) {
-            const newPos = { lat: results[0].lat, lng: results[0].lng };
-            setResidents(prev => prev.map(r => r.id === id ? { ...r, location: newPos, addressInput: results[0].name, isPlaceholder: false } : r));
-        }
-        setLoading(false);
+        if (!query.trim()) return;
+        const place = await lookUp(query);
+        if (!place) return;
+        const { name, ...location } = place;
+        setResidents(prev => prev.map(r => r.id === id ? { ...r, location, addressInput: name, isPlaceholder: false } : r));
     };
 
     const findNearestStation = (pos) => {
@@ -117,36 +129,33 @@ function App() {
     };
 
     const calculateEstimates = (mousePos) => {
-        return residents
-            .filter(r => !r.isPlaceholder || r.geoJson)
-            .map(r => {
-                const goalPos = r.location;
-                if (mode === 'transit') {
-                    // Station-to-Station logic
-                    const startStation = findNearestStation(mousePos);
-                    const endStation = findNearestStation(goalPos);
+        return goals.map(r => {
+            const goalPos = r.location;
+            if (mode === 'transit') {
+                // Station-to-Station logic
+                const startStation = findNearestStation(mousePos);
+                const endStation = findNearestStation(goalPos);
 
-                    if (startStation && endStation && startStation.id !== endStation.id) {
-                        const walkMouseToStation = getDist(mousePos, startStation) * 1.45;
-                        const busLeg = getDist(startStation, endStation) * 1.35;
-                        const walkStationToGoal = getDist(endStation, goalPos) * 1.45;
+                if (startStation && endStation && startStation.id !== endStation.id) {
+                    const walkMouseToStation = getDist(mousePos, startStation) * 1.45;
+                    const busLeg = getDist(startStation, endStation) * 1.35;
+                    const walkStationToGoal = getDist(endStation, goalPos) * 1.45;
 
-                        const walkTimeTotal = Math.round((walkMouseToStation + walkStationToGoal) / PROXY_SPEEDS.walking / 60);
-                        const busTime = Math.round(busLeg / PROXY_SPEEDS.transit / 60);
-                        const totalTime = walkTimeTotal + busTime + TRANSIT_WAIT_TIME;
+                    const walkTimeTotal = Math.round((walkMouseToStation + walkStationToGoal) / PROXY_SPEEDS.walking / 60);
+                    const busTime = Math.round(busLeg / PROXY_SPEEDS.transit / 60);
 
-                        return { id: r.id, color: r.color, label: `🚍: ${busTime} min + 🚶: ${walkTimeTotal + TRANSIT_WAIT_TIME} min` };
-                    }
+                    return { id: r.id, color: r.color, label: `🚍: ${busTime} min + 🚶: ${walkTimeTotal + TRANSIT_WAIT_TIME} min` };
                 }
+            }
 
-                // Fallback to simple mode
-                const circuity = mode === 'cycling' ? 1.4 : 1.45;
-                const distance = getDist(mousePos, goalPos) * circuity;
-                const speed = PROXY_SPEEDS[mode] || PROXY_SPEEDS.walking;
-                const time = Math.round(distance / speed / 60);
-                const icons = { walking: '🚶', cycling: '🚲', transit: '🚍' };
-                return { id: r.id, color: r.color, label: `${icons[mode] || ''}: ${time} min` };
-            });
+            // Fallback to simple mode
+            const circuity = mode === 'cycling' ? 1.4 : 1.45;
+            const distance = getDist(mousePos, goalPos) * circuity;
+            const speed = PROXY_SPEEDS[mode] || PROXY_SPEEDS.walking;
+            const time = Math.round(distance / speed / 60);
+            const icons = { walking: '🚶', cycling: '🚲', transit: '🚍' };
+            return { id: r.id, color: r.color, label: `${icons[mode] || ''}: ${time} min` };
+        });
     };
 
     const setResidentAddressInput = (id, val) => setResidents(prev => prev.map(r => r.id === id ? { ...r, addressInput: val } : r));
@@ -154,12 +163,9 @@ function App() {
     const removeListing = (id) => setCustomListings(prev => prev.filter(l => l.id !== id));
 
     const addListing = async (input) => {
-        setLoading(true);
-        let coords = null; let name = input;
-        const results = await searchAddress(input, residents[0].location.lat, residents[0].location.lng);
-        if (results && results.length > 0) { coords = { lat: results[0].lat, lng: results[0].lng }; name = results[0].name; }
-        if (coords) setCustomListings(prev => [...prev, { id: Date.now(), name, ...coords }]);
-        setLoading(false);
+        const place = await lookUp(input);
+        if (place) setCustomListings(prev => [...prev, { id: Date.now(), ...place }]);
+        return place !== null;
     };
 
     const locateUser = (id) => {
@@ -180,10 +186,10 @@ function App() {
         <div className={`app-container ${loading ? 'map-loading' : ''}`}>
             <Sidebar residents={residents} removeResident={removeResident} setResidentAddressInput={setResidentAddressInput} handleResidentAddressSearch={handleResidentAddressSearch} maxMinutes={maxMinutes} setMaxMinutes={setMaxMinutes} mode={mode} setMode={setMode} customListings={customListings} removeListing={removeListing} addListing={addListing} locateUser={locateUser} />
             <Map center={residents[0].location} onMouseMove={(data) => setHoverData({ ...data, estimates: calculateEstimates(data) })} onMouseLeave={() => setHoverData(null)}>
-                <IsochroneOverlay residents={residents.filter(r => !r.isPlaceholder || r.geoJson)} maxMinutes={maxMinutes} onIntersectionUpdate={setIntersectionPolygon} onResidentDrag={handleResidentDrag} />
-                <ApartmentLayer apartments={customListings} intersectionPolygon={intersectionPolygon} />
+                <IsochroneOverlay residents={goals} onResidentDrag={handleResidentDrag} />
+                <ApartmentLayer apartments={customListings} goals={goals} />
                 {loading && <div className="loading-indicator">ZENITH is optimizing...</div>}
-                {error && <div className="error-indicator">{error}</div>}
+                {(searchError || zoneError) && <div className="error-indicator" role="alert">{searchError || zoneError}</div>}
                 {hoverData && (
                     <div className="dynamic-hover-tooltip" style={{ left: hoverData.x + 20, top: hoverData.y - 40 }}>
                         {hoverData.estimates.map(est => (

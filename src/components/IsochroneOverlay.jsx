@@ -1,37 +1,10 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { GeoJSON, Marker } from 'react-leaflet';
 import L from 'leaflet';
-import { intersect } from '@turf/turf';
+import { sharedZone } from '../domain/commute';
 
-const IsochroneOverlay = ({ residents, onIntersectionUpdate, onResidentDrag }) => {
-    const intersectionGeoJson = useMemo(() => {
-        const validIsochrones = residents
-            .filter(r => r.geoJson && r.geoJson.features)
-            .map(r => {
-                const features = r.geoJson.features;
-                return features[features.length - 1];
-            });
-
-        if (validIsochrones.length < 2) return null;
-
-        try {
-            let result = validIsochrones[0];
-            for (let i = 1; i < validIsochrones.length; i++) {
-                result = intersect(result, validIsochrones[i]);
-                if (!result) break;
-            }
-            return result;
-        } catch (e) {
-            console.error('Intersection calculation error:', e);
-            return null;
-        }
-    }, [residents]);
-
-    useEffect(() => {
-        if (onIntersectionUpdate) {
-            onIntersectionUpdate(intersectionGeoJson);
-        }
-    }, [intersectionGeoJson, onIntersectionUpdate]);
+const IsochroneOverlay = ({ residents, onResidentDrag }) => {
+    const intersectionGeoJson = useMemo(() => sharedZone(residents), [residents]);
 
     const getTierStyle = (feature, residentColor) => {
         return {

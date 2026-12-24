@@ -17,11 +17,10 @@ const Sidebar = ({
 }) => {
     const [listingInput, setListingInput] = useState('');
 
-    const handleAddListing = () => {
-        if (listingInput.trim()) {
-            addListing(listingInput);
-            setListingInput('');
-        }
+    const handleAddListing = async () => {
+        if (!listingInput.trim()) return;
+        // Keep the text when the place is not found, so the user can correct it.
+        if (await addListing(listingInput)) setListingInput('');
     };
 
     return (
