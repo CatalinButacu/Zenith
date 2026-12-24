@@ -2,7 +2,7 @@ import axios from 'axios';
 import { parsePlaceInput } from '../domain/placeInput';
 
 const ORS_API_KEY = import.meta.env.VITE_ORS_API_KEY;
-const ORS_BASE_URL = import.meta.env.DEV ? '/ors-api/v2' : 'https://api.openrouteservice.org/v2';
+const ORS_BASE_URL = 'https://api.heigit.org/openrouteservice/v2';
 
 export const fetchIsochrones = async (lat, lng, minutes, mode = 'walking', signal) => {
     try {

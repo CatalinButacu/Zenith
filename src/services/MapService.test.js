@@ -1,12 +1,18 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import axios from 'axios';
-import { fetchTransitStops, findPlace } from './MapService';
+import { fetchIsochrones, fetchTransitStops, findPlace } from './MapService';
 
 vi.mock('axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 afterEach(() => vi.clearAllMocks());
 
 const photonReply = (properties) =>
     axios.get.mockResolvedValue({ data: { features: [{ properties, geometry: { coordinates: [26.1, 44.4] } }] } });
+
+test('zones are requested from the current ORS address', async () => {
+    axios.post.mockResolvedValue({ data: { features: [] } });
+    await fetchIsochrones(44.4, 26.1, 30, 'walking');
+    expect(axios.post.mock.calls[0][0]).toBe('https://api.heigit.org/openrouteservice/v2/isochrones/foot-walking');
+});
 
 test('a street address without a name gets a readable name', async () => {
     photonReply({ street: 'Strada Academiei', housenumber: '10', city: 'București' });
