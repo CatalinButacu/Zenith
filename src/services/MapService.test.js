@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import axios from 'axios';
-import { fetchIsochrones, fetchTransitStops, findPlace } from './MapService';
+import { fetchIsochrones, fetchTransitStops, fetchTravelMinutes, findPlace, suggestPlaces } from './MapService';
 
 vi.mock('axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 afterEach(() => vi.clearAllMocks());
@@ -40,4 +40,29 @@ test('stops are requested around every goal and mapped', async () => {
     expect(query).toContain('(around:5000,44.4,26.1)');
     expect(query).toContain('(around:5000,47.1,27.6)');
     expect(stops).toEqual([{ id: 7, lat: 1, lng: 2, name: 'Station' }]);
+});
+
+test('travel minutes use one request, and keep a missing route as null', async () => {
+    axios.post.mockResolvedValue({ data: { durations: [[600, null]] } });
+    const houses = [{ lat: 3, lng: 4 }, { lat: 5, lng: 6 }];
+    expect(await fetchTravelMinutes([{ lat: 1, lng: 2 }], houses, 'cycling')).toEqual([[10, null]]);
+    const [url, body] = axios.post.mock.calls[0];
+    expect(url).toMatch(/\/matrix\/cycling-regular$/);
+    expect(body).toEqual({
+        locations: [[2, 1], [4, 3], [6, 5]], sources: [0], destinations: [1, 2], metrics: ['duration']
+    });
+});
+
+test('suggestions skip short texts and links', async () => {
+    photonReply({ name: 'Unirii' });
+    expect(await suggestPlaces('Un')).toEqual([]);
+    expect(await suggestPlaces('https://www.google.com/maps/@44.1,26.2,17z')).toEqual([]);
+    expect(axios.get).not.toHaveBeenCalled();
+    expect((await suggestPlaces('Unirii')).map(p => p.name)).toEqual(['Unirii']);
+});
+
+test('suggestions show the same place once, but keep the same name in another area', async () => {
+    const at = (lng, lat) => ({ properties: { name: 'Unirii' }, geometry: { coordinates: [lng, lat] } });
+    axios.get.mockResolvedValue({ data: { features: [at(26.101, 44.421), at(26.102, 44.422), at(27.6, 47.1)] } });
+    expect((await suggestPlaces('Unirii')).map(p => p.lat)).toEqual([44.421, 47.1]);
 });

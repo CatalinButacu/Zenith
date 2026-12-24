@@ -3,8 +3,8 @@ import Sidebar from './components/Sidebar';
 import Map from './components/Map';
 import IsochroneOverlay from './components/IsochroneOverlay';
 import ApartmentLayer from './components/ApartmentLayer';
-import { fetchIsochrones, findPlace, fetchTransitStops } from './services/MapService';
-import { activeGoals } from './domain/commute';
+import { fetchIsochrones, fetchTravelMinutes, fetchTransitStops, findPlace, suggestPlaces } from './services/MapService';
+import { activeGoals, withEmptySlot } from './domain/commute';
 import './App.css';
 
 const DEFAULT_LOCATION = { lat: 44.4268, lng: 26.1025 }; // Bucharest center
@@ -57,23 +57,6 @@ function App() {
         return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     };
 
-    // Auto-manage resident slots (Sequential Flow)
-    useEffect(() => {
-        const lastResident = residents[residents.length - 1];
-        // "Filled" means we have a resolved isochrone/location
-        const isLastFilled = lastResident && lastResident.geoJson;
-        const hasPlaceholder = residents.some(r => r.isPlaceholder);
-
-        if (isLastFilled && residents.length < 3 && !hasPlaceholder) {
-            const nextId = Math.max(0, ...residents.map(r => r.id)) + 1;
-            setResidents(prev => [...prev, {
-                id: nextId, name: `Goal ${nextId}`, location: DEFAULT_LOCATION,
-                geoJson: null, addressInput: '', isPlaceholder: true,
-                color: nextId === 2 ? 'var(--zone-2)' : 'var(--zone-3)'
-            }]);
-        }
-    }, [residents]);
-
     const [zoneError, setZoneError] = useState(null);
     const [searchError, setSearchError] = useState(null);
 
@@ -89,7 +72,8 @@ function App() {
             if (request.signal.aborted) return;
             const zoneById = Object.fromEntries(targets.map((t, i) => [t.id, zones[i]]));
             // A failed zone becomes null, so an old zone is never shown as the new one.
-            setResidents(prev => prev.map(r => r.id in zoneById ? { ...r, geoJson: zoneById[r.id] } : r));
+            setResidents(prev => withEmptySlot(
+                prev.map(r => r.id in zoneById ? { ...r, geoJson: zoneById[r.id] } : r), DEFAULT_LOCATION));
             setZoneError(zones.includes(null)
                 ? "Failed to load commute zones. Check your OpenRouteService API Key."
                 : null);
@@ -97,6 +81,27 @@ function App() {
         }, 1000);
         return () => { clearTimeout(timer); request.abort(); };
     }, [maxMinutes, mode, goalsKey]);
+
+    // Load the minutes from each house to each goal.
+    const [travel, setTravel] = useState(null);
+    const housesKey = JSON.stringify(customListings.map(({ id, lat, lng }) => ({ id, lat, lng })));
+    const travelKey = `${mode}|${goalsKey}|${housesKey}`;
+    useEffect(() => {
+        const targets = JSON.parse(goalsKey);
+        const houses = JSON.parse(housesKey);
+        if (houses.length === 0) return;
+        const request = new AbortController();
+        const timer = setTimeout(async () => {
+            const rows = await fetchTravelMinutes(targets, houses, mode, request.signal);
+            if (request.signal.aborted) return;
+            const minutes = Object.fromEntries(houses.map((house, h) =>
+                [house.id, Object.fromEntries(targets.map((goal, g) => [goal.id, rows?.[g][h] ?? null]))]));
+            setTravel({ key: travelKey, failed: rows === null, minutes });
+        }, 300);
+        return () => { clearTimeout(timer); request.abort(); };
+    }, [mode, goalsKey, housesKey, travelKey]);
+    // Minutes of an older mode or place are never shown.
+    const currentTravel = travel?.key === travelKey ? travel : null;
 
     /** Finds a place, or shows why it was not found and returns null. */
     const lookUp = async (input) => {
@@ -114,8 +119,11 @@ function App() {
     const handleResidentAddressSearch = async (id, query) => {
         if (!query.trim()) return;
         const place = await lookUp(query);
-        if (!place) return;
-        const { name, ...location } = place;
+        if (place) setGoalPlace(id, place);
+    };
+
+    const setGoalPlace = (id, { name, ...location }) => {
+        setSearchError(null);
         setResidents(prev => prev.map(r => r.id === id ? { ...r, location, addressInput: name, isPlaceholder: false } : r));
     };
 
@@ -159,12 +167,19 @@ function App() {
     };
 
     const setResidentAddressInput = (id, val) => setResidents(prev => prev.map(r => r.id === id ? { ...r, addressInput: val } : r));
-    const removeResident = (id) => { if (residents.length > 1) setResidents(prev => prev.filter(r => r.id !== id)); };
+    const removeResident = (id) => { if (residents.length > 1) setResidents(prev => withEmptySlot(prev.filter(r => r.id !== id), DEFAULT_LOCATION)); };
     const removeListing = (id) => setCustomListings(prev => prev.filter(l => l.id !== id));
+
+    const addHouse = (place) => {
+        setSearchError(null);
+        setCustomListings(prev => [...prev, { id: Date.now(), ...place }]);
+    };
+
+    const suggest = (text, signal) => suggestPlaces(text, residents[0].location, signal);
 
     const addListing = async (input) => {
         const place = await lookUp(input);
-        if (place) setCustomListings(prev => [...prev, { id: Date.now(), ...place }]);
+        if (place) addHouse(place);
         return place !== null;
     };
 
@@ -184,7 +199,7 @@ function App() {
 
     return (
         <div className={`app-container ${loading ? 'map-loading' : ''}`}>
-            <Sidebar residents={residents} removeResident={removeResident} setResidentAddressInput={setResidentAddressInput} handleResidentAddressSearch={handleResidentAddressSearch} maxMinutes={maxMinutes} setMaxMinutes={setMaxMinutes} mode={mode} setMode={setMode} customListings={customListings} removeListing={removeListing} addListing={addListing} locateUser={locateUser} />
+            <Sidebar residents={residents} removeResident={removeResident} setResidentAddressInput={setResidentAddressInput} handleResidentAddressSearch={handleResidentAddressSearch} maxMinutes={maxMinutes} setMaxMinutes={setMaxMinutes} mode={mode} setMode={setMode} customListings={customListings} removeListing={removeListing} addListing={addListing} addHouse={addHouse} setGoalPlace={setGoalPlace} suggest={suggest} goals={goals} travel={currentTravel} locateUser={locateUser} />
             <Map center={residents[0].location} onMouseMove={(data) => setHoverData({ ...data, estimates: calculateEstimates(data) })} onMouseLeave={() => setHoverData(null)}>
                 <IsochroneOverlay residents={goals} onResidentDrag={handleResidentDrag} />
                 <ApartmentLayer apartments={customListings} goals={goals} />

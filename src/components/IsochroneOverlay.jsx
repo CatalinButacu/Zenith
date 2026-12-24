@@ -51,8 +51,8 @@ const IsochroneOverlay = ({ residents, onResidentDrag }) => {
                 const icon = L.divIcon({
                     className: 'custom-pin-container',
                     html: `
-            <div class="target-pin" style="position: relative; transform: scale(0.6); filter: hue-rotate(${r.id * 40}deg) drop-shadow(0 0 10px ${r.color});">
-                <div class="pin-label">${r.name}</div>
+            <div class="target-pin" style="position: relative; transform: scale(0.6); filter: drop-shadow(0 0 10px ${r.color});">
+                <div class="pin-label" style="background: ${r.color}">${r.name}</div>
                 <div class="pin-main" style="background: ${r.color}"></div>
             </div>
           `,

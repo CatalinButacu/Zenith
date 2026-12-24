@@ -34,11 +34,18 @@ const zoneReply = (body, half = 0.02) => {
 };
 
 let zoneHandler;
+let matrixHandler;
 
 beforeEach(() => {
     zoneHandler = async (url, body) => zoneReply(body);
-    axios.post.mockImplementation((url, body) =>
-        url.includes('overpass') ? Promise.resolve({ data: { elements: [] } }) : zoneHandler(url, body));
+    // 10 minutes to the first goal, 20 to the second, for every house.
+    matrixHandler = async (url, body) => ({
+        data: { durations: body.sources.map((_, g) => body.destinations.map(() => (g + 1) * 600)) }
+    });
+    axios.post.mockImplementation((url, body) => {
+        if (url.includes('overpass')) return Promise.resolve({ data: { elements: [] } });
+        return url.includes('/matrix/') ? matrixHandler(url, body) : zoneHandler(url, body);
+    });
     axios.get.mockImplementation(async (url) => {
         if (!url.includes('photon')) return { data: [] };
         const query = new URL(url).searchParams.get('q');
@@ -61,7 +68,7 @@ afterEach(() => {
 const zones = (container) => container.querySelectorAll('path.isochrone-polygon');
 const submit = (input, value) => {
     fireEvent.change(input, { target: { value } });
-    fireEvent.keyPress(input, { key: 'Enter', charCode: 13 });
+    fireEvent.keyDown(input, { key: 'Enter' });
 };
 const houseInput = () => screen.getByPlaceholderText(/Gmaps/);
 
@@ -162,4 +169,41 @@ test('transit stops are loaded around the goal, in the city of the goal', async 
         expect(queries.some(q => q.includes('47.1585,27.6014'))).toBe(true);
     }, SLOW);
     expect(axios.get.mock.calls.some(([url]) => url.includes('tranzy'))).toBe(false);
+});
+
+test('each house shows the minutes to every goal', async () => {
+    const { container } = render(<App />);
+    submit(await screen.findByPlaceholderText('Add another goal...', {}, SLOW), 'school');
+    await addHouse(container, 'near house');
+    await screen.findByText(/Goal 1: 10 min/, {}, SLOW);
+    expect(screen.getByText(/Goal 2: 20 min/)).toBeTruthy();
+});
+
+test('transit minutes are marked as an estimate and include the overhead', async () => {
+    const { container } = render(<App />);
+    await addHouse(container, 'near house');
+    await screen.findByText(/Goal 1: 10 min/, {}, SLOW);
+    fireEvent.click(screen.getByText('Transit'));
+    // The walking minutes must not stay on the screen as transit minutes.
+    expect(screen.queryByText(/10 min/)).toBeNull();
+    await screen.findByText(/Goal 1: ~18 min/, {}, SLOW);
+    expect(screen.getByText(/No timetable/)).toBeTruthy();
+});
+
+test('a failed travel time request shows "no data"', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    matrixHandler = () => Promise.reject(new Error('quota'));
+    const { container } = render(<App />);
+    await addHouse(container, 'near house');
+    await screen.findByText(/Goal 1: no data/, {}, SLOW);
+    log.mockRestore();
+});
+
+test('a picked suggestion adds that house and clears the field', async () => {
+    const { container } = render(<App />);
+    fireEvent.change(houseInput(), { target: { value: 'near house' } });
+    fireEvent.click(await screen.findByRole('option', { name: 'near house' }));
+    expect(container.querySelectorAll('.apartment-marker').length).toBe(1);
+    expect(houseInput().value).toBe('');
+    expect(screen.queryByRole('option')).toBeNull();
 });

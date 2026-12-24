@@ -4,13 +4,22 @@ import { parsePlaceInput } from '../domain/placeInput';
 const ORS_API_KEY = import.meta.env.VITE_ORS_API_KEY;
 const ORS_BASE_URL = 'https://api.heigit.org/openrouteservice/v2';
 
+// Transit has no timetable: it is the car time plus a fixed time to walk and wait.
+const TRANSIT_OVERHEAD_MINUTES = 8;
+const PROFILES = { walking: 'foot-walking', cycling: 'cycling-regular', transit: 'driving-car' };
+
+const postToOrs = (path, body, signal) => axios.post(`${ORS_BASE_URL}/${path}`, body, {
+    signal,
+    headers: {
+        'Authorization': ORS_API_KEY,
+        'Content-Type': 'application/json'
+    }
+});
+
 export const fetchIsochrones = async (lat, lng, minutes, mode = 'walking', signal) => {
     try {
-        const isTransit = mode === 'bus' || mode === 'transit';
-        const profile = isTransit ? 'driving-car' : (mode === 'cycling' ? 'cycling-regular' : 'foot-walking');
-
         // Safety: Transit overhead shouldn't reduce time below 5 mins
-        const effectiveMinutes = isTransit ? Math.max(5, minutes - 8) : minutes;
+        const effectiveMinutes = mode === 'transit' ? Math.max(5, minutes - TRANSIT_OVERHEAD_MINUTES) : minutes;
 
         const ranges = [
             Math.floor((effectiveMinutes * 60) / 3),
@@ -18,20 +27,14 @@ export const fetchIsochrones = async (lat, lng, minutes, mode = 'walking', signa
             effectiveMinutes * 60
         ];
 
-        const response = await axios.post(`${ORS_BASE_URL}/isochrones/${profile}`, {
+        const response = await postToOrs(`isochrones/${PROFILES[mode]}`, {
             locations: [[lng, lat]],
             range: ranges,
             range_type: 'time',
             smoothing: 0.2,
             location_type: 'start',
             attributes: ['area', 'reachfactor']
-        }, {
-            signal,
-            headers: {
-                'Authorization': ORS_API_KEY,
-                'Content-Type': 'application/json'
-            }
-        });
+        }, signal);
         return response.data;
     } catch (error) {
         if (signal?.aborted) return null;
@@ -40,19 +43,24 @@ export const fetchIsochrones = async (lat, lng, minutes, mode = 'walking', signa
     }
 };
 
-export const fetchRouteTime = async (start, end, mode = 'walking') => {
+/**
+ * Minutes between every goal and every house, in one request.
+ * Returns minutes[goalIndex][houseIndex], null for no route, or null when the service fails.
+ * The direction is goal to house, the same as in the zones, so both agree.
+ */
+export const fetchTravelMinutes = async (goals, houses, mode, signal) => {
     try {
-        const profile = (mode === 'bus' || mode === 'transit') ? 'driving-car' : (mode === 'cycling' ? 'cycling-regular' : 'foot-walking');
-        const response = await axios.post(`${ORS_BASE_URL}/directions/${profile}`, {
-            coordinates: [[start.lng, start.lat], [end.lng, end.lat]]
-        }, {
-            headers: {
-                'Authorization': ORS_API_KEY,
-                'Content-Type': 'application/json'
-            }
-        });
-        return Math.round(response.data.routes[0].summary.duration / 60);
-    } catch {
+        const response = await postToOrs(`matrix/${PROFILES[mode]}`, {
+            locations: [...goals, ...houses].map(({ lat, lng }) => [lng, lat]),
+            sources: goals.map((_, i) => i),
+            destinations: houses.map((_, i) => goals.length + i),
+            metrics: ['duration']
+        }, signal);
+        const overhead = mode === 'transit' ? TRANSIT_OVERHEAD_MINUTES : 0;
+        return response.data.durations.map(row =>
+            row.map(seconds => seconds === null ? null : Math.round(seconds / 60) + overhead));
+    } catch (error) {
+        if (!signal?.aborted) console.error('ORS Error:', error.response?.data || error.message);
         return null;
     }
 };
@@ -95,16 +103,30 @@ const placeName = ({ name, street, housenumber, city }) => {
 /**
  * Photon API search with proximity bias. Throws when the service fails.
  */
-export const searchAddress = async (query, bias) => {
+export const searchAddress = async (query, bias, signal) => {
     let url = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=8`;
     if (bias) url += `&lat=${bias.lat}&lon=${bias.lng}`;
 
-    const response = await axios.get(url);
+    const response = await axios.get(url, { signal });
     return response.data.features.map(f => ({
         name: placeName(f.properties),
         lat: f.geometry.coordinates[1],
         lng: f.geometry.coordinates[0]
     }));
+};
+
+/** Places to offer while the user types. A failure gives no suggestions. */
+export const suggestPlaces = async (text, bias, signal) => {
+    const { query } = parsePlaceInput(text);
+    if (!query || query.length < 3) return [];
+    try {
+        const places = await searchAddress(query, bias, signal);
+        // One place can come back as a square, a stop and a station. Within about 1 km, keep the first.
+        const key = (p) => `${p.name}|${p.lat.toFixed(2)}|${p.lng.toFixed(2)}`;
+        return places.filter((p, i) => places.findIndex(q => key(q) === key(p)) === i).slice(0, 5);
+    } catch {
+        return [];
+    }
 };
 
 /** Turns an address, coordinates or a Google Maps link into { place } or { error }. */

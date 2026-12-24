@@ -4,12 +4,7 @@ import L from 'leaflet';
 import { Home } from 'lucide-react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { houseStatus } from '../domain/commute';
-
-const STATUS_VIEW = {
-    inside: { color: '#10b981', label: '✅ Within Commute' },
-    outside: { color: '#ef4444', label: '❌ Out of Range' },
-    unknown: { color: '#94a3b8', label: '⏳ Not checked yet' }
-};
+import { STATUS_VIEW } from './statusView';
 
 const ApartmentLayer = ({ apartments, goals }) => {
     const getApartmentIcon = (color) => {

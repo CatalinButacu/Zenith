@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Search, Compass, Bus, Footprints, Plus, Trash2, MapPin, Bike, ChevronRight, TrainFront } from 'lucide-react';
+import PlaceInput from './PlaceInput';
+import HouseItem from './HouseItem';
+import { Search, Compass, Footprints, Trash2, MapPin, Bike, ChevronRight, TrainFront } from 'lucide-react';
 
 const Sidebar = ({
     residents,
@@ -13,6 +15,11 @@ const Sidebar = ({
     customListings,
     removeListing,
     addListing,
+    addHouse,
+    setGoalPlace,
+    suggest,
+    goals,
+    travel,
     locateUser
 }) => {
     const [listingInput, setListingInput] = useState('');
@@ -47,12 +54,14 @@ const Sidebar = ({
                                 <div className="resident-avatar" style={{ backgroundColor: r.color }}></div>
                                 <div className="input-group">
                                     <div className="input-with-tools">
-                                        <input
-                                            type="text"
+                                        <PlaceInput
                                             value={r.addressInput}
-                                            onChange={(e) => setResidentAddressInput(r.id, e.target.value)}
+                                            onChange={(text) => setResidentAddressInput(r.id, text)}
+                                            onSubmit={() => handleResidentAddressSearch(r.id, r.addressInput)}
+                                            onPick={(place) => setGoalPlace(r.id, place)}
+                                            suggest={suggest}
+                                            label={r.name}
                                             placeholder={r.id === 1 ? "Ex: Workplace..." : "Add another goal..."}
-                                            onKeyPress={(e) => e.key === 'Enter' && handleResidentAddressSearch(r.id, r.addressInput)}
                                         />
                                         <div className="input-actions">
                                             <MapPin
@@ -127,6 +136,9 @@ const Sidebar = ({
                             <span>Transit</span>
                         </button>
                     </div>
+                    {mode === 'transit' && (
+                        <p className="mode-note">Estimate: car time plus 8 minutes. No timetable is used.</p>
+                    )}
                 </div>
 
                 {/* AUDITED HOUSES */}
@@ -137,12 +149,14 @@ const Sidebar = ({
                         </div>
                     </div>
                     <div className="input-with-tools listing-input">
-                        <input
-                            type="text"
+                        <PlaceInput
                             value={listingInput}
-                            onChange={(e) => setListingInput(e.target.value)}
+                            onChange={setListingInput}
+                            onSubmit={handleAddListing}
+                            onPick={(place) => { addHouse(place); setListingInput(''); }}
+                            suggest={suggest}
+                            label="House address"
                             placeholder="Paste Gmaps Link / Address..."
-                            onKeyPress={(e) => e.key === 'Enter' && handleAddListing()}
                         />
                         <button
                             onClick={handleAddListing}
@@ -155,16 +169,14 @@ const Sidebar = ({
                     {customListings.length > 0 && (
                         <div className="shortlist-container">
                             {customListings.map(listing => (
-                                <div key={listing.id} className="shortlist-item">
-                                    <div className="shortlist-info">
-                                        <span className="listing-name">{listing.name}</span>
-                                    </div>
-                                    <Trash2
-                                        size={14}
-                                        className="action-icon delete"
-                                        onClick={() => removeListing(listing.id)}
-                                    />
-                                </div>
+                                <HouseItem
+                                    key={listing.id}
+                                    house={listing}
+                                    goals={goals}
+                                    travel={travel}
+                                    mode={mode}
+                                    onRemove={() => removeListing(listing.id)}
+                                />
                             ))}
                         </div>
                     )}

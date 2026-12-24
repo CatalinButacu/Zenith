@@ -1,5 +1,21 @@
 import { booleanPointInPolygon, featureCollection, intersect, point } from '@turf/turf';
 
+const MAX_GOALS = 3;
+
+/** Adds an empty slot when the last goal has a zone. It uses the first free number. */
+export const withEmptySlot = (goals, location) => {
+    const canAdd = goals.length < MAX_GOALS
+        && goals.at(-1)?.geoJson
+        && !goals.some(g => g.isPlaceholder);
+    if (!canAdd) return goals;
+    let id = 1;
+    while (goals.some(g => g.id === id)) id++;
+    return [...goals, {
+        id, name: `Goal ${id}`, color: `var(--zone-${id})`, location,
+        geoJson: null, addressInput: '', isPlaceholder: true
+    }];
+};
+
 export const activeGoals = (goals) => goals.filter(g => !g.isPlaceholder);
 
 /** The largest zone of a goal, or null while it is not loaded. */

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { houseStatus, sharedZone } from './commute';
+import { houseStatus, sharedZone, withEmptySlot } from './commute';
 
 // A goal whose zone covers longitudes from..to, and latitudes 0..2.
 const goal = (from, to, extra = {}) => ({
@@ -40,4 +40,18 @@ test('a house must be in the zone of every goal', () => {
 test('a house status is unknown while a zone is missing', () => {
     expect(houseStatus({ lng: 3, lat: 1 }, [goal(0, 4), loading])).toBe('unknown');
     expect(houseStatus({ lng: 3, lat: 1 }, [placeholder])).toBe('unknown');
+});
+
+const HOME = { lat: 0, lng: 0 };
+
+test('a new slot takes the free number and color of a removed goal', () => {
+    const slot = withEmptySlot([goal(0, 4, { id: 1 }), goal(0, 4, { id: 3 })], HOME).at(-1);
+    expect(slot).toMatchObject({ id: 2, name: 'Goal 2', color: 'var(--zone-2)', isPlaceholder: true });
+});
+
+test('no slot is added while loading, next to an empty slot, or after three goals', () => {
+    const full = [1, 2, 3].map(id => goal(0, 4, { id }));
+    const waiting = [{ ...loading, id: 1 }];
+    const open = [{ ...placeholder, id: 2 }, goal(0, 4, { id: 1 })];
+    for (const goals of [full, waiting, open]) expect(withEmptySlot(goals, HOME)).toBe(goals);
 });
