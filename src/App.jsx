@@ -4,6 +4,9 @@ import Map from './components/Map';
 import IsochroneOverlay from './components/IsochroneOverlay';
 import ApartmentLayer from './components/ApartmentLayer';
 import { fetchIsochrones, fetchTravelMinutes, fetchTransitStops, findPlace, suggestPlaces } from './services/MapService';
+import TripPanel from './components/TripPanel';
+import TripLayer from './components/TripLayer';
+import { useTripPlanner } from './hooks/useTripPlanner';
 import { activeGoals, withEmptySlot } from './domain/commute';
 import './App.css';
 
@@ -30,20 +33,27 @@ function App() {
     const [loading, setLoading] = useState(false);
     const [hoverData, setHoverData] = useState(null);
 
+    const planner = useTripPlanner();
+    const [tab, setTab] = useState(planner.shared ? 'trip' : 'homes');
+    const showHomes = tab === 'homes';
+
     const goals = useMemo(() => activeGoals(residents), [residents]);
     // Changes only when a goal is added, removed or moved.
     const goalsKey = JSON.stringify(goals.map(r => ({ id: r.id, ...r.location })));
 
     // Load the stops around each goal, only when they are needed
     useEffect(() => {
-        if (mode !== 'transit') return;
+        if (!showHomes || mode !== 'transit') return;
         const request = new AbortController();
         const timer = setTimeout(async () => {
             const stops = await fetchTransitStops(JSON.parse(goalsKey), 5000, request.signal);
             if (!request.signal.aborted) setStations(stops);
         }, 1000);
-        return () => { clearTimeout(timer); request.abort(); };
-    }, [mode, goalsKey]);
+        return () => {
+            clearTimeout(timer);
+            request.abort();
+        };
+    }, [showHomes, mode, goalsKey]);
 
     // Helper: Haversine distance
     const getDist = (p1, p2) => {
@@ -62,6 +72,7 @@ function App() {
 
     // Load the zones. A newer change cancels the older requests.
     useEffect(() => {
+        if (!showHomes) return;
         const request = new AbortController();
         const timer = setTimeout(async () => {
             const targets = JSON.parse(goalsKey);
@@ -79,8 +90,11 @@ function App() {
                 : null);
             setLoading(false);
         }, 1000);
-        return () => { clearTimeout(timer); request.abort(); };
-    }, [maxMinutes, mode, goalsKey]);
+        return () => {
+            clearTimeout(timer);
+            request.abort();
+        };
+    }, [showHomes, maxMinutes, mode, goalsKey]);
 
     // Load the minutes from each house to each goal.
     const [travel, setTravel] = useState(null);
@@ -98,7 +112,10 @@ function App() {
                 [house.id, Object.fromEntries(targets.map((goal, g) => [goal.id, rows?.[g][h] ?? null]))]));
             setTravel({ key: travelKey, failed: rows === null, minutes });
         }, 300);
-        return () => { clearTimeout(timer); request.abort(); };
+        return () => {
+            clearTimeout(timer);
+            request.abort();
+        };
     }, [mode, goalsKey, housesKey, travelKey]);
     // Minutes of an older mode or place are never shown.
     const currentTravel = travel?.key === travelKey ? travel : null;
@@ -144,7 +161,9 @@ function App() {
                 const startStation = findNearestStation(mousePos);
                 const endStation = findNearestStation(goalPos);
 
-                if (startStation && endStation && startStation.id !== endStation.id) {
+                const hasStations = startStation !== null && endStation !== null;
+                const isBusTrip = hasStations && startStation.id !== endStation.id;
+                if (isBusTrip) {
                     const walkMouseToStation = getDist(mousePos, startStation) * 1.45;
                     const busLeg = getDist(startStation, endStation) * 1.35;
                     const walkStationToGoal = getDist(endStation, goalPos) * 1.45;
@@ -197,17 +216,23 @@ function App() {
         }
     };
 
+    const homesLoading = showHomes && loading;
+    const homesError = showHomes ? (searchError || zoneError) : null;
+    const homesHover = showHomes ? hoverData : null;
+
     return (
-        <div className={`app-container ${loading ? 'map-loading' : ''}`}>
-            <Sidebar residents={residents} removeResident={removeResident} setResidentAddressInput={setResidentAddressInput} handleResidentAddressSearch={handleResidentAddressSearch} maxMinutes={maxMinutes} setMaxMinutes={setMaxMinutes} mode={mode} setMode={setMode} customListings={customListings} removeListing={removeListing} addListing={addListing} addHouse={addHouse} setGoalPlace={setGoalPlace} suggest={suggest} goals={goals} travel={currentTravel} locateUser={locateUser} />
+        <div className={`app-container ${homesLoading ? 'map-loading' : ''}`}>
+            <Sidebar residents={residents} removeResident={removeResident} setResidentAddressInput={setResidentAddressInput} handleResidentAddressSearch={handleResidentAddressSearch} maxMinutes={maxMinutes} setMaxMinutes={setMaxMinutes} mode={mode} setMode={setMode} customListings={customListings} removeListing={removeListing} addListing={addListing} addHouse={addHouse} setGoalPlace={setGoalPlace} suggest={suggest} goals={goals} travel={currentTravel} locateUser={locateUser} tab={tab} setTab={setTab} tripPanel={<TripPanel planner={planner} suggest={suggest} />} />
             <Map center={residents[0].location} onMouseMove={(data) => setHoverData({ ...data, estimates: calculateEstimates(data) })} onMouseLeave={() => setHoverData(null)}>
-                <IsochroneOverlay residents={goals} onResidentDrag={handleResidentDrag} />
-                <ApartmentLayer apartments={customListings} goals={goals} />
-                {loading && <div className="loading-indicator">ZENITH is optimizing...</div>}
-                {(searchError || zoneError) && <div className="error-indicator" role="alert">{searchError || zoneError}</div>}
-                {hoverData && (
-                    <div className="dynamic-hover-tooltip" style={{ left: hoverData.x + 20, top: hoverData.y - 40 }}>
-                        {hoverData.estimates.map(est => (
+                {showHomes ? <>
+                    <IsochroneOverlay residents={goals} onResidentDrag={handleResidentDrag} />
+                    <ApartmentLayer apartments={customListings} goals={goals} />
+                </> : <TripLayer planner={planner} />}
+                {homesLoading && <div className="loading-indicator">ZENITH is optimizing...</div>}
+                {homesError && <div className="error-indicator" role="alert">{homesError}</div>}
+                {homesHover && (
+                    <div className="dynamic-hover-tooltip" style={{ left: homesHover.x + 20, top: homesHover.y - 40 }}>
+                        {homesHover.estimates.map(est => (
                             <div key={est.id} className="estimate-tier" style={{ borderLeft: `3px solid ${est.color}` }}>
                                 <span className="tooltip-primary">{est.label}</span>
                             </div>

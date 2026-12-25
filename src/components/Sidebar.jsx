@@ -20,9 +20,14 @@ const Sidebar = ({
     suggest,
     goals,
     travel,
-    locateUser
+    locateUser,
+    tab,
+    setTab,
+    tripPanel
 }) => {
     const [listingInput, setListingInput] = useState('');
+    const hasManyGoals = residents.filter(r => !r.isPlaceholder).length > 1;
+    const canRemove = (resident) => !resident.isPlaceholder && hasManyGoals;
 
     const handleAddListing = async () => {
         if (!listingInput.trim()) return;
@@ -39,7 +44,12 @@ const Sidebar = ({
                 </div>
             </header>
 
-            <div className="sidebar-content">
+            <div className="tabs" role="tablist">
+                <button role="tab" aria-selected={tab === 'homes'} onClick={() => setTab('homes')}>Find a home</button>
+                <button role="tab" aria-selected={tab === 'trip'} onClick={() => setTab('trip')}>Go now</button>
+            </div>
+
+            {tab === 'trip' ? <div className="sidebar-content">{tripPanel}</div> : <div className="sidebar-content">
                 {/* COMMUTE GOALS */}
                 <div className="sidebar-section">
                     <div className="section-header">
@@ -75,7 +85,7 @@ const Sidebar = ({
                                                 className="action-icon"
                                                 onClick={() => handleResidentAddressSearch(r.id, r.addressInput)}
                                             />
-                                            {!r.isPlaceholder && residents.filter(res => !res.isPlaceholder).length > 1 && (
+                                            {canRemove(r) && (
                                                 <Trash2
                                                     size={16}
                                                     className="action-icon delete"
@@ -181,7 +191,7 @@ const Sidebar = ({
                         </div>
                     )}
                 </div>
-            </div>
+            </div>}
         </aside>
     );
 };
