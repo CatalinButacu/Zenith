@@ -1,6 +1,12 @@
 .app-container {
+  /* Very large on a screen wider than 768px, and very negative on a smaller one.
+     Inside clamp() it selects the last value (wide) or the first value (phone). */
+  --wide: calc((100vw - 768px) * 999);
+
   display: flex;
-  height: 100vh;
+  /* On a phone the map does not fit next to the panel, so it moves above it */
+  flex-wrap: wrap-reverse;
+  height: 100dvh;
   position: relative;
   background: radial-gradient(circle at 60% 50%, #0f172a 0%, #020408 100%);
 }
@@ -21,23 +27,26 @@
 
 /* Sidebar */
 .sidebar {
-  width: 400px;
-  height: calc(100% - 60px);
-  margin: 30px;
+  width: min(100%, max(400px, var(--wide) * -1));
+  height: clamp(58dvh, var(--wide), 100dvh - 60px);
+  margin: clamp(0px, var(--wide), 30px);
   background: var(--sidebar-bg);
   backdrop-filter: blur(50px) saturate(200%);
   -webkit-backdrop-filter: blur(50px) saturate(200%);
   border: 1px solid var(--glass-border);
-  border-radius: 40px;
+  border-radius: clamp(0px, var(--wide), 40px);
   display: flex;
   flex-direction: column;
   z-index: 100;
-  padding: 2rem 1.5rem 1.5rem 2rem;
+  padding: clamp(12px, 3vw, 32px) clamp(16px, 3vw, 28px);
   box-shadow: 0 40px 100px -20px rgba(0, 0, 0, 0.9);
 }
 
 .sidebar-header {
-  margin-bottom: 1.5rem;
+  /* A phone has no space for the logo */
+  max-height: clamp(0px, var(--wide), 60px);
+  margin-bottom: clamp(0px, var(--wide), 1.5rem);
+  overflow: hidden;
 }
 
 .logo {
@@ -115,6 +124,11 @@
   transition: 0.3s;
 }
 
+.resident-card .input-group {
+  flex: 1;
+  min-width: 0;
+}
+
 .resident-card:hover {
   background: rgba(255, 255, 255, 0.06);
 }
@@ -145,7 +159,8 @@
   background: none;
   border: none;
   color: #fff;
-  font-size: 0.9rem;
+  /* With a smaller text, iPhones zoom into the page when a field is used */
+  font-size: 16px;
   width: 100%;
   padding: 8px 0;
 }
@@ -156,13 +171,15 @@
 
 .input-actions {
   display: flex;
-  gap: 10px;
   align-items: center;
-  padding-left: 10px;
   border-left: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .action-icon {
+  /* The icon stays small, and the area for the finger is 44 pixels */
+  box-sizing: content-box;
+  flex: none;
+  padding: 14px;
   opacity: 0.5;
   cursor: pointer;
   transition: 0.2s;
@@ -318,6 +335,8 @@
 }
 
 .add-listing-btn {
+  min-width: 44px;
+  min-height: 44px;
   background: var(--accent);
   color: #000;
   border: none;
@@ -574,11 +593,11 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* Map */
 .map-container {
-  flex: 1;
+  flex: 1 1 300px;
   position: relative;
   z-index: 1;
   overflow: hidden;
-  height: 100vh;
+  height: clamp(42dvh, var(--wide), 100dvh);
 }
 
 .leaflet-container {
@@ -598,11 +617,11 @@ input[type="range"]::-webkit-slider-thumb {
 
 .loading-indicator {
   position: absolute;
-  top: 40px;
-  right: 40px;
+  top: clamp(12px, 3vw, 40px);
+  right: clamp(12px, 3vw, 40px);
   background: rgba(15, 23, 42, 0.8);
   backdrop-filter: blur(10px);
-  padding: 1rem 2rem;
+  padding: clamp(8px, 1.2vw, 1rem) clamp(14px, 2.4vw, 2rem);
   border-radius: 20px;
   border: 1px solid var(--accent);
   color: #fff;
@@ -669,6 +688,8 @@ input[type="range"]::-webkit-slider-thumb {
   top: 20px;
   left: 50%;
   transform: translateX(-50%);
+  width: min(100% - 24px, 520px);
+  text-align: center;
   background: rgba(239, 68, 68, 0.9);
   color: white;
   padding: 10px 20px;
@@ -864,6 +885,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 .tabs button {
   flex: 1;
+  min-height: 44px;
   padding: 8px;
   border: none;
   border-radius: 8px;
@@ -888,6 +910,7 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 .trip-button {
+  min-height: 44px;
   padding: 10px 12px;
   border: none;
   border-radius: 10px;
