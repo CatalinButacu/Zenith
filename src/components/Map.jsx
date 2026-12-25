@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet';
+import React, { useEffect, useState } from 'react';
+import { MapContainer, Pane, Rectangle, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
@@ -14,6 +14,9 @@ let DefaultIcon = L.icon({
 });
 
 L.Marker.prototype.options.icon = DefaultIcon;
+
+const WORLD = [[-85, -180], [85, 180]];
+const TINT_STYLE = { stroke: false, fillColor: '#1d4ed8', fillOpacity: 1 };
 
 const ChangeView = ({ center }) => {
     const map = useMap();
@@ -36,6 +39,8 @@ const MapEvents = ({ onMouseMove, onMouseLeave }) => {
 };
 
 const Map = ({ center, onMouseMove, onMouseLeave, children }) => {
+    // Draws outside the visible part too, so no edge shows while the map moves.
+    const [tintRenderer] = useState(() => L.svg({ padding: 1, pane: 'tint' }));
     return (
         <main className="map-container" style={{ position: 'relative' }}>
             <MapContainer
@@ -46,11 +51,15 @@ const Map = ({ center, onMouseMove, onMouseLeave, children }) => {
                 zoomControl={false}
             >
                 <TileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                    url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-                    maxZoom={19}
+                    attribution='<a href="https://www.cyclosm.org">CyclOSM</a> | &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                    url="https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png"
+                    maxZoom={20}
                     className="dark-tiles"
                 />
+                {/* Tints the tiles only. The pane is above the tiles and below the routes. */}
+                <Pane name="tint" className="map-tint" style={{ zIndex: 250 }}>
+                    <Rectangle bounds={WORLD} renderer={tintRenderer} pathOptions={TINT_STYLE} interactive={false} />
+                </Pane>
                 <ChangeView center={center} />
                 <MapEvents onMouseMove={onMouseMove} onMouseLeave={onMouseLeave} />
                 {children}

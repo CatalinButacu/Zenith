@@ -841,7 +841,163 @@ input[type="range"]::-webkit-slider-thumb {
   color: var(--text-low);
 }
 
-/* OpenStreetMap has light tiles only, so make them dark here */
+/* CyclOSM has light tiles only, so make them dark here and tint them blue */
 .dark-tiles {
-  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
+  filter: invert(1) hue-rotate(180deg) brightness(0.8) contrast(0.95);
 }
+
+.map-tint {
+  mix-blend-mode: color;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* Tabs */
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 1rem;
+  padding: 4px;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 12px;
+}
+
+.tabs button {
+  flex: 1;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-low);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tabs button[aria-selected="true"] {
+  background: var(--accent);
+  color: #020617;
+}
+
+/* Trips */
+.trip-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trip-button {
+  padding: 10px 12px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #020617;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.trip-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.trip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.trip-card {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-high);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.trip-card[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.trip-top {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+}
+
+.trip-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.line-badge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #38bdf8;
+  color: #020617;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.trip-note {
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-low);
+}
+
+.trip-warning {
+  color: #fbbf24;
+}
+
+.trip-steps {
+  margin: 10px 0;
+  padding-left: 18px;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.meet-card {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #f472b6;
+  border-radius: 12px;
+  background: rgba(244, 114, 182, 0.1);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.trip-sources {
+  margin-top: 12px;
+}
+
+.trip-panel a {
+  color: #7dd3fc;
+}
+
+.map-chip {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 3px 8px;
+  border: 2px solid #020617;
+  border-radius: 999px;
+  background: #38bdf8;
+  color: #020617;
+  font: 700 12px Inter, sans-serif;
+  white-space: nowrap;
+}
+
+.map-chip.start { background: #fff; }
+.map-chip.end { background: var(--accent); }
+.map-chip.vehicle { background: #fbbf24; }
+.map-chip.meet { background: #f472b6; }
