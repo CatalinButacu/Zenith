@@ -5,7 +5,8 @@ import { houseStatus, sharedZone, withEmptySlot } from './commute';
 const goal = (from, to, extra = {}) => ({
     geoJson: {
         features: [{
-            type: 'Feature', properties: {},
+            type: 'Feature',
+properties: {},
             geometry: { type: 'Polygon', coordinates: [[[from, 0], [to, 0], [to, 2], [from, 2], [from, 0]]] }
         }]
     },

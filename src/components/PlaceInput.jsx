@@ -26,7 +26,10 @@ const PlaceInput = ({ value, onChange, onSubmit, onPick, suggest, label, placeho
             const found = await suggest(text, request.signal);
             if (!request.signal.aborted) setPlaces(found);
         }, TYPING_PAUSE_MS);
-        cancelSearch.current = () => { clearTimeout(timer); request.abort(); };
+        cancelSearch.current = () => {
+            clearTimeout(timer);
+            request.abort();
+        };
     };
 
     const pick = (place) => {

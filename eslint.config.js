@@ -24,6 +24,14 @@ export default defineConfig([
     },
     rules: {
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // One line, one idea
+      'max-statements-per-line': ['error', { max: 2 }],
+      'object-property-newline': ['error', { allowAllPropertiesOnSameLine: true }],
+      'no-nested-ternary': 'error',
+      'no-restricted-syntax': ['error', {
+        selector: "LogicalExpression[operator='&&'] LogicalExpression[operator='&&']",
+        message: 'Use only one && in an expression. Give the conditions a name.',
+      }],
     },
   },
 ])
